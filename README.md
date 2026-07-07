@@ -1,8 +1,11 @@
-# ⚡ Finger Frenzy — Neon Fruit Arcade
+# 🍉 Fruit Rush — Neon Gesture Arcade
 
-A fast, adrenaline-pumping arcade game you play **with your fingers** — either by
+A fast, adrenaline-pumping fruit-slicing game you play **with your fingers** — either by
 waving your hands at the camera (MediaPipe hand tracking) or with plain touch/mouse.
 Works on laptop **and** phone, no install, no build step: one HTML file.
+
+Built to match a **Claude Design** mockup (deep-purple / lime / cyan neon theme,
+hand-drawn fruits, Gen-Z voice), running on a hand-tracking engine with pinch controls.
 
 **▶ Play it live:** https://globpercep.github.io/finger-frenzy/
 
@@ -10,49 +13,53 @@ Works on laptop **and** phone, no install, no build step: one HTML file.
 
 | Gesture | Action |
 |---|---|
-| ☝️ Swipe fast | Your fingertip is a neon blade — slice the flying fruit |
+| ☝️ Swipe fast | Your fingertip is a blade — slice the fruit |
 | 🤏 Pinch | Catch golden ⭐ stars for a combo boost (+2 combo) |
 | 💣 Pinch + fling | Grab bombs and hurl them off screen to **defuse** them (+50) |
-| 🤏 Pinch a button | With the camera on, menus are hand-driven — pinch to click, no touching |
-| 🖐🖐 Two hands | Dual blades, double the carnage |
+| 🤏 Pinch a button | With the camera on, menus are hand-driven — pinch to press, no touching |
+| 🖐🖐 Two hands | Dual blades |
 | 👆 Touch / mouse | No camera? Swipe to slice, tap stars, drag bombs away |
 
-## 5 levels + endless mode
+**Never slice a bomb** ("BOMB. OUCH." = −1 life, you have 3 🍒). Miss 4 fruits and you also drop a life.
 
-Progress unlocks are saved on your device. Each level has a score target, faster
-spawns, more bombs, and a faster soundtrack:
+## 5 levels + boss
 
-| Level | Target |
-|---|---|
-| 🍼 ROOKIE | 300 |
-| 🔪 SLICER | 600 |
-| ⚔️ NINJA | 1000 |
-| 🔥 BLAZE | 1500 |
-| 💀 INSANE | 2500 |
+Progress unlocks are saved on your device. Each level ramps spawn rate, bombs, and soundtrack tempo:
 
-Beat all five to unlock **♾️ ENDLESS** mode. Finish with all 3 ❤️ for a ⭐⭐⭐ rating.
+| Level | Target | Vibe |
+|---|---|---|
+| WARM-UP | 250 | "lock in, it gets real" |
+| SPEEDRUN | 450 | "bombs just dropped in the chat" |
+| FROSTBITE | 650 | "ice in the veins fr" — periodic ❄ **freeze-frame** |
+| CHAOS MODE | 900 | "zero chill detected" — extra spawns |
+| FINAL BOSS | 1200 | "melonzilla awaits. gg." — 🍉 **MELONZILLA** boss fight with HP bar |
+
+Clear with all 3 lives for a ⭐⭐⭐ rating. Win callouts like *CERTIFIED SLICER* and
+*MAIN CHARACTER ENERGY*; lose and it's *COOKED.* or *CAUGHT LACKING*.
 
 ## Fruits & power-ups
 
-- 12 fruits (🍉🍊🍓🍇🍍🥝🍒🍌🍎🍑🥭🍋) — smaller fruits are worth more points
+- Hand-drawn canvas fruits with realistic gradients (not emoji): 🍉 watermelon, 🍊 orange,
+  🍎 apple, 🍓 strawberry, 🍌 banana, 🥭 mango, 🥝 kiwi, 🐉 dragonfruit — smaller = more points
 - ⏳ **SLOW-MO** — slice for 5 seconds of bullet time
-- ⚡ **ZAPPER** — slice for chain lightning that clears every fruit on screen
-- 🔥 **FEVER** at combo 8 (2× points, rainbow blades) · ⚡ **FRENZY** waves of 8 fruits
-- **Never slice a bomb** — it costs a life (you have 3 ❤️); 3 missed fruits also cost one
+- ⚡ **ZAPPER** — chain lightning that clears every fruit on screen
+- 🔥 **FEVER** at combo 8 (2× points) · ⚡ **FRENZY** waves of 8 fruits · Gen-Z combo callouts
+
+## Settings
+
+Blade color (lime / cyan / pink / purple / gold), screen-shake toggle, sound toggle,
+and unlock-all — all saved to `localStorage` (`fruitrush_progress_v1`).
 
 ## Tech
 
 - [MediaPipe Tasks Vision](https://developers.google.com/mediapipe) hand landmarker (GPU, 2 hands, via CDN)
-- One-Euro filtering for buttery-smooth, highly sensitive fingertip tracking
+- One-Euro filtering for buttery, highly sensitive fingertip tracking
 - Pinch detection with hysteresis (no flicker) + pinch-driven DOM cursor for menus
-- Canvas 2D rendering with additive glow, particles, screen shake, hit-stop slow-mo
-- WebAudio: pentatonic combo notes, echo + compressor chain, synthwave beat
-  sequencer that speeds up each level — zero asset files
-- Progress + high score saved in `localStorage`
+- Canvas 2D: hand-drawn fruit rendering, additive glow, particles, screen shake, hit-stop, slow-mo
+- WebAudio: pentatonic combo notes, echo + compressor, a synthwave beat that speeds up per level
+- Bricolage Grotesque type · zero asset files (fruits are drawn in code)
 
 ## Run locally
-
-Any static server works:
 
 ```sh
 python3 -m http.server 8000
