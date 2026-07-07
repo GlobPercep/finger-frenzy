@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0018">
-<title>Finger Frenzy — Neon Slice Arcade</title>
+<title>Finger Frenzy — Neon Fruit Arcade</title>
 <style>
   :root {
     --pink: #ff2d95; --cyan: #19f0ff; --lime: #a8ff3e; --gold: #ffcc33;
@@ -23,8 +23,14 @@
     pointer-events: none; z-index: 5; }
   #score { font-size: clamp(28px, 6vw, 44px); font-weight: 900; letter-spacing: 1px;
     text-shadow: 0 0 18px var(--cyan), 0 2px 0 #063; font-variant-numeric: tabular-nums; }
+  #level-tag { font-size: clamp(11px, 2.6vw, 14px); font-weight: 800; letter-spacing: 2px;
+    color: var(--lime); text-shadow: 0 0 10px rgba(168,255,62,.6); margin: 2px 0 4px; }
+  #prog { width: clamp(110px, 26vw, 190px); height: 8px; border-radius: 99px;
+    background: rgba(255,255,255,.12); overflow: hidden; border: 1px solid rgba(255,255,255,.15); }
+  #prog-fill { height: 100%; width: 0%; border-radius: 99px; transition: width .25s;
+    background: linear-gradient(90deg, var(--cyan), var(--lime), var(--gold)); }
   #combo { font-size: clamp(14px, 3.4vw, 20px); font-weight: 800; color: var(--gold);
-    text-shadow: 0 0 12px var(--gold); opacity: 0; transition: opacity .2s, transform .12s; }
+    text-shadow: 0 0 12px var(--gold); opacity: 0; transition: opacity .2s, transform .12s; margin-top: 5px; }
   #combo.on { opacity: 1; }
   #combo.pop { transform: scale(1.35); }
   #combo.fever { color: #fff; animation: feverPulse .5s infinite alternate; }
@@ -42,6 +48,10 @@
   #hands-chip.show { opacity: 1; }
   #hands-chip.live { border-color: var(--lime); color: var(--lime); box-shadow: 0 0 12px rgba(168,255,62,.4); }
 
+  #mute-btn { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 12; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25);
+    background: rgba(10,0,24,.6); color: #fff; font-size: 20px; cursor: pointer; }
+
   /* ---------- camera preview ---------- */
   #cam-wrap { position: fixed; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
     width: min(28vw, 150px); aspect-ratio: 4/3; border-radius: 12px; overflow: hidden;
@@ -50,26 +60,53 @@
   #cam-wrap.on { display: block; }
   #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 
+  /* ---------- hand cursor for menus (pinch = click) ---------- */
+  #hand-cursor { position: fixed; left: 0; top: 0; width: 44px; height: 44px; z-index: 30;
+    pointer-events: none; display: none; margin: -22px 0 0 -22px; }
+  #hand-cursor::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid var(--cyan); box-shadow: 0 0 16px var(--cyan), inset 0 0 10px rgba(25,240,255,.5);
+    transition: transform .08s; }
+  #hand-cursor::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+    margin: -4px 0 0 -4px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  #hand-cursor.pinching::before { transform: scale(.55); border-color: var(--gold);
+    box-shadow: 0 0 20px var(--gold); }
+  .pinch-hover { outline: 3px solid var(--cyan) !important; outline-offset: 3px;
+    transform: scale(1.06) !important; }
+
   /* ---------- overlays ---------- */
   .veil { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; text-align: center; z-index: 10; padding: 24px;
+    justify-content: center; text-align: center; z-index: 10; padding: 20px;
     background: radial-gradient(ellipse at 50% 30%, rgba(139,61,255,.25), rgba(10,0,24,.92) 70%);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: opacity .35s; }
   .veil.hide { opacity: 0; pointer-events: none; }
-  h1 { font-size: clamp(40px, 10vw, 72px); font-weight: 900; line-height: .95; font-style: italic;
+  h1 { font-size: clamp(38px, 9vw, 68px); font-weight: 900; line-height: .95; font-style: italic;
     background: linear-gradient(100deg, var(--pink), var(--gold) 35%, var(--lime) 65%, var(--cyan));
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 24px rgba(255,45,149,.5)); margin-bottom: 6px; }
-  .sub { font-size: clamp(13px, 3vw, 16px); opacity: .85; margin-bottom: 22px; font-weight: 600;
+    filter: drop-shadow(0 0 24px rgba(255,45,149,.5)); margin-bottom: 4px; }
+  .sub { font-size: clamp(12px, 2.8vw, 15px); opacity: .85; margin-bottom: 14px; font-weight: 600;
     letter-spacing: 2px; text-transform: uppercase; }
-  .howto { display: grid; gap: 10px; margin-bottom: 26px; font-size: clamp(13px, 3.2vw, 16px);
-    text-align: left; max-width: 420px; }
+  .howto { display: grid; gap: 8px; margin-bottom: 14px; font-size: clamp(12px, 3vw, 15px);
+    text-align: left; max-width: 430px; }
   .howto div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
-    padding: 10px 16px; border-radius: 14px; }
+    padding: 8px 14px; border-radius: 12px; }
   .howto b { color: var(--cyan); }
+
+  #levels { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center;
+    max-width: 480px; }
+  .lvl { pointer-events: auto; cursor: pointer; border-radius: 14px; padding: 10px 12px;
+    font-size: clamp(11px, 2.8vw, 13px); font-weight: 800; letter-spacing: 1px; color: #fff;
+    background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.18);
+    transition: transform .1s, border-color .15s; min-width: 74px; }
+  .lvl small { display: block; font-weight: 600; opacity: .7; font-size: 10px; margin-top: 2px; }
+  .lvl.sel { border-color: var(--gold); background: rgba(255,204,51,.14);
+    box-shadow: 0 0 16px rgba(255,204,51,.35); }
+  .lvl.locked { opacity: .38; cursor: not-allowed; }
+  .lvl.done { border-color: var(--lime); }
+  .lvl:active:not(.locked) { transform: scale(.94); }
+
   .btn { pointer-events: auto; cursor: pointer; border: none; border-radius: 999px;
-    font-size: clamp(16px, 4vw, 20px); font-weight: 900; padding: 16px 42px; color: #fff;
-    letter-spacing: 1px; margin: 6px; transition: transform .1s; }
+    font-size: clamp(16px, 4vw, 20px); font-weight: 900; padding: 15px 40px; color: #fff;
+    letter-spacing: 1px; margin: 5px; transition: transform .1s; }
   .btn:active { transform: scale(.94); }
   .btn.play { background: linear-gradient(120deg, var(--pink), var(--purple));
     box-shadow: 0 0 30px rgba(255,45,149,.55), inset 0 1px 0 rgba(255,255,255,.35); }
@@ -77,11 +114,20 @@
     color: var(--cyan); box-shadow: 0 0 18px rgba(25,240,255,.3); font-size: clamp(13px,3.4vw,16px);
     padding: 12px 28px; }
   .btn.cam.live { border-color: var(--lime); color: var(--lime); }
-  #final-score { font-size: clamp(56px, 15vw, 110px); font-weight: 900;
-    text-shadow: 0 0 30px var(--gold); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
-  #final-best { color: var(--gold); font-weight: 700; margin-bottom: 20px; }
+  .btn.ghost { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.3);
+    font-size: clamp(13px,3.4vw,16px); padding: 12px 28px; }
+
+  #final-score, #win-score { font-size: clamp(52px, 14vw, 100px); font-weight: 900;
+    text-shadow: 0 0 30px var(--gold); margin: 2px 0; font-variant-numeric: tabular-nums; }
+  #final-best { color: var(--gold); font-weight: 700; margin-bottom: 18px; }
   #go-title { font-size: clamp(30px, 8vw, 52px); font-weight: 900; color: var(--pink);
     text-shadow: 0 0 24px var(--pink); font-style: italic; }
+  #win-title { font-size: clamp(28px, 7.5vw, 50px); font-weight: 900; font-style: italic;
+    background: linear-gradient(90deg, var(--lime), var(--gold), var(--pink));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 20px rgba(168,255,62,.55)); }
+  #win-stars { font-size: clamp(34px, 9vw, 56px); margin: 6px 0 2px; letter-spacing: 6px;
+    filter: drop-shadow(0 0 14px var(--gold)); }
   #hint { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%;
     transform: translateX(-50%); font-size: clamp(12px, 3vw, 14px); font-weight: 700;
     background: rgba(0,0,0,.55); padding: 8px 18px; border-radius: 999px; white-space: nowrap;
@@ -89,8 +135,8 @@
     border: 1px solid rgba(255,255,255,.15); max-width: 92vw; text-overflow: ellipsis; overflow: hidden; }
   #hint.show { opacity: 1; }
   #banner { position: fixed; top: 32%; left: 50%; transform: translate(-50%,-50%) scale(.5);
-    font-size: clamp(36px, 10vw, 70px); font-weight: 900; font-style: italic; opacity: 0;
-    pointer-events: none; z-index: 7; letter-spacing: 2px;
+    font-size: clamp(34px, 9vw, 66px); font-weight: 900; font-style: italic; opacity: 0;
+    pointer-events: none; z-index: 7; letter-spacing: 2px; white-space: nowrap;
     background: linear-gradient(90deg, var(--gold), var(--pink));
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
     filter: drop-shadow(0 0 20px rgba(255,204,51,.8)); }
@@ -110,6 +156,8 @@
 <div id="hud">
   <div>
     <div id="score">0</div>
+    <div id="level-tag">🍼 ROOKIE</div>
+    <div id="prog"><div id="prog-fill"></div></div>
     <div id="combo">COMBO ×1</div>
   </div>
   <div id="right">
@@ -119,36 +167,49 @@
 </div>
 <div id="hands-chip">✋ 0 hands</div>
 <div id="cam-wrap"><canvas id="overlay"></canvas></div>
+<div id="hand-cursor"></div>
+<button id="mute-btn" title="Sound on/off">🔊</button>
 <div id="banner"></div>
 <div id="hint"></div>
 
 <div class="veil" id="menu">
   <h1>FINGER<br>FRENZY</h1>
-  <div class="sub">neon slice arcade</div>
+  <div class="sub">neon fruit arcade</div>
   <div class="howto">
-    <div>☝️ <b>Swipe fast</b> — your fingertip is a neon blade. Slice the orbs!</div>
-    <div>🤏 <b>Pinch</b> golden stars to catch them → combo boost</div>
-    <div>💣 <b>Never slice bombs!</b> Pinch-grab &amp; fling them off screen to defuse</div>
-    <div>🖐🖐 Two hands = <b>dual blades</b> · No camera? Just use touch!</div>
+    <div>☝️ <b>Swipe fast</b> — your fingertip is a neon blade. Slice the fruit!</div>
+    <div>🤏 <b>Pinch</b> ⭐ stars to catch · pinch 💣 bombs &amp; <b>fling them away</b> to defuse</div>
+    <div>⏳ Slice for <b>SLOW-MO</b> · ⚡ slice for <b>chain lightning</b></div>
+    <div>🤏 Camera on? <b>Pinch any button</b> to press it — no touching needed!</div>
   </div>
+  <div id="levels"></div>
   <button class="btn play" id="play-btn">▶ PLAY</button>
   <button class="btn cam" id="cam-btn">📷 Enable Hand Control</button>
+</div>
+
+<div class="veil hide" id="win">
+  <div id="win-title">LEVEL COMPLETE!</div>
+  <div id="win-stars">⭐⭐⭐</div>
+  <div id="win-score">0</div>
+  <button class="btn play" id="next-btn">⏭ NEXT LEVEL</button>
+  <button class="btn ghost" id="replay-btn">↻ REPLAY</button>
+  <button class="btn ghost" id="menu-btn1">🏠 MENU</button>
 </div>
 
 <div class="veil hide" id="over">
   <div id="go-title">GAME OVER</div>
   <div id="final-score">0</div>
   <div id="final-best">BEST 0</div>
-  <button class="btn play" id="again-btn">↻ PLAY AGAIN</button>
+  <button class="btn play" id="again-btn">↻ TRY AGAIN</button>
+  <button class="btn ghost" id="menu-btn2">🏠 MENU</button>
   <button class="btn cam" id="cam-btn2">📷 Enable Hand Control</button>
 </div>
 
 <script>
 'use strict';
 /* ============================================================
-   FINGER FRENZY — neon slice arcade
-   Blades: hand-tracked fingertips (MediaPipe) + touch/mouse.
-   Swipe = slice · Pinch = catch stars / grab & fling bombs.
+   FINGER FRENZY v2 — neon fruit arcade
+   5 levels · pinch-clickable UI · slow-mo & lightning power-ups
+   synthwave soundtrack · hand-tracking + touch
    ============================================================ */
 
 const canvas = document.getElementById('game');
@@ -158,8 +219,9 @@ const overlay = document.getElementById('overlay');
 const octx = overlay.getContext('2d');
 const $ = id => document.getElementById(id);
 const scoreEl = $('score'), comboEl = $('combo'), livesEl = $('lives'), bestEl = $('best');
-const menuEl = $('menu'), overEl = $('over'), hintEl = $('hint'), bannerEl = $('banner');
-const chipEl = $('hands-chip'), camWrap = $('cam-wrap');
+const menuEl = $('menu'), overEl = $('over'), winEl = $('win'), hintEl = $('hint'), bannerEl = $('banner');
+const chipEl = $('hands-chip'), camWrap = $('cam-wrap'), cursorEl = $('hand-cursor');
+const levelTagEl = $('level-tag'), progFillEl = $('prog-fill'), levelsEl = $('levels');
 
 let W = 0, H = 0, DPR = 1, MIN = 0;
 function resize() {
@@ -174,43 +236,130 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 
-/* ---------------- audio (synth, no assets) ---------------- */
-let AC = null;
+/* ================= AUDIO ENGINE =================
+   master → compressor → speakers, with an echo send.
+   Pentatonic slice notes, fanfares, and a synthwave beat. */
+let AC = null, master = null, comp = null, echo = null, musicGain = null, muted = false;
 function audio() {
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (!AC) {
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      comp = AC.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 6;
+      master = AC.createGain(); master.gain.value = 0.9;
+      master.connect(comp).connect(AC.destination);
+      echo = AC.createDelay(0.5); echo.delayTime.value = 0.17;
+      const fb = AC.createGain(); fb.gain.value = 0.3;
+      const wet = AC.createGain(); wet.gain.value = 0.35;
+      echo.connect(fb).connect(echo); echo.connect(wet).connect(master);
+      musicGain = AC.createGain(); musicGain.gain.value = 0.5; musicGain.connect(master);
+      startMusic();
+    } catch (e) {}
+  }
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
-function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0) {
+function note(freq, dur, { type = 'sine', vol = 0.2, slide = 0, at = 0, dest = null, echoAmt = 0 } = {}) {
   const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + at;
   const o = ac.createOscillator(), g = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, ac.currentTime);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), ac.currentTime + dur);
-  g.gain.setValueAtTime(vol, ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-  o.connect(g).connect(ac.destination);
-  o.start(); o.stop(ac.currentTime + dur);
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(dest || master);
+  if (echoAmt > 0) { const s = ac.createGain(); s.gain.value = echoAmt; g.connect(s).connect(echo); }
+  o.start(t0); o.stop(t0 + dur + 0.05);
 }
-function noise(dur, vol = 0.25, low = 400) {
+function noiseHit(dur, vol = 0.25, hp = 400, at = 0) {
   const ac = audio(); if (!ac) return;
-  const n = ac.sampleRate * dur, buf = ac.createBuffer(1, n, ac.sampleRate);
+  const t0 = ac.currentTime + at;
+  const n = Math.max(1, (ac.sampleRate * dur) | 0), buf = ac.createBuffer(1, n, ac.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ac.createBufferSource(); s.buffer = buf;
-  const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = low;
+  const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
   const g = ac.createGain(); g.gain.value = vol;
-  s.connect(f).connect(g).connect(ac.destination); s.start();
+  s.connect(f).connect(g).connect(master); s.start(t0);
 }
+// C-major pentatonic ladder — slices climb it as your combo grows
+const PENTA = [523, 587, 659, 784, 880, 1046, 1174, 1318, 1568, 1760, 2093];
 const sfx = {
-  slice(n) { noise(0.09, 0.18, 900); tone(300 + n * 60 + Math.random() * 80, 0.12, 'triangle', 0.16, 260); },
-  star()   { tone(880, 0.18, 'sine', 0.22, 440); tone(1320, 0.26, 'sine', 0.14, 660); },
-  grab()   { tone(220, 0.1, 'square', 0.1, 110); },
-  defuse() { tone(520, 0.15, 'triangle', 0.2, 320); tone(780, 0.22, 'sine', 0.15, 300); },
-  boom()   { noise(0.5, 0.5, 60); tone(90, 0.5, 'sawtooth', 0.3, -55); },
-  miss()   { tone(200, 0.25, 'sawtooth', 0.12, -110); },
-  fever()  { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'square', 0.12), i * 70)); },
-  over()   { [392, 330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, 0.34, 'triangle', 0.2), i * 190)); },
+  slice(n) {
+    const f = PENTA[clamp(n, 0, PENTA.length - 1)];
+    noiseHit(0.07, 0.14, 1200);
+    note(f, 0.22, { type: 'triangle', vol: 0.22, echoAmt: 0.5 });
+    note(f / 2, 0.12, { type: 'sine', vol: 0.12 });
+  },
+  star() { [880, 1174, 1568, 2093].forEach((f, i) => note(f, 0.3, { vol: 0.16, at: i * 0.05, echoAmt: 0.6 })); },
+  grab() { note(220, 0.1, { type: 'square', vol: 0.1, slide: 110 }); },
+  defuse() { note(392, 0.12, { type: 'triangle', vol: 0.2, slide: 400 });
+             note(1046, 0.35, { vol: 0.18, at: 0.1, echoAmt: 0.7 }); },
+  boom() { noiseHit(0.55, 0.5, 60); note(80, 0.6, { type: 'sawtooth', vol: 0.35, slide: -50 });
+           note(55, 0.7, { type: 'sine', vol: 0.4, slide: -25 }); },
+  miss() { note(196, 0.28, { type: 'sawtooth', vol: 0.1, slide: -90 }); },
+  slow() { note(1568, 0.7, { vol: 0.2, slide: -1100, echoAmt: 0.8 }); },
+  zap() { noiseHit(0.25, 0.35, 2000);
+          [1760, 1174, 2093, 1568].forEach((f, i) => note(f, 0.09, { type: 'square', vol: 0.13, at: i * 0.04 })); },
+  fever() { [523, 659, 784, 1046, 1318].forEach((f, i) => note(f, 0.2, { type: 'square', vol: 0.13, at: i * 0.06, echoAmt: 0.5 })); },
+  levelup() { // triumphant fanfare
+    const seq = [[523, 0], [659, .11], [784, .22], [1046, .33], [1318, .44], [1568, .55]];
+    seq.forEach(([f, t]) => note(f, 0.4, { type: 'triangle', vol: 0.22, at: t, echoAmt: 0.7 }));
+    [523, 659, 784, 1046].forEach(f => note(f, 1.1, { vol: 0.1, at: 0.66, echoAmt: 0.5 }));
+  },
+  over() { [392, 330, 262, 196, 131].forEach((f, i) => note(f, 0.4, { type: 'triangle', vol: 0.2, at: i * 0.19 })); },
+  click() { note(1046, 0.08, { type: 'square', vol: 0.12 }); noiseHit(0.03, 0.1, 3000); },
 };
+
+/* ----- synthwave beat: kick / hat / bass sequencer ----- */
+const mus = { step: 0, next: 0, bpm: 104, timer: null };
+const BASSLINE = [0, 0, 12, 0, 3, 3, 15, 3, 5, 5, 17, 5, 3, 3, 10, 7]; // semitones over A1
+function startMusic() {
+  if (mus.timer || !AC) return;
+  mus.next = AC.currentTime + 0.1;
+  mus.timer = setInterval(() => {
+    if (!AC) return;
+    while (mus.next < AC.currentTime + 0.15) {
+      playStep(mus.step, mus.next);
+      mus.next += 60 / mus.bpm / 2;                        // 8th notes
+      mus.step = (mus.step + 1) % 16;
+    }
+  }, 40);
+}
+function playStep(s, t) {
+  const ac = AC;
+  if (s % 4 === 0) {                                       // kick
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.1);
+    g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g).connect(musicGain); o.start(t); o.stop(t + 0.2);
+  }
+  if (s % 4 === 2) {                                       // hat
+    const n = (ac.sampleRate * 0.04) | 0, buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+    const g = ac.createGain(); g.gain.value = 0.12;
+    src.connect(f).connect(g).connect(musicGain); src.start(t);
+  }
+  {                                                        // bass
+    const semi = BASSLINE[s], f0 = 55 * Math.pow(2, semi / 12);
+    const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.value = f0;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(240, t + 0.16);
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    o.connect(lp).connect(g).connect(musicGain); o.start(t); o.stop(t + 0.24);
+  }
+}
+$('mute-btn').addEventListener('click', () => {
+  audio();
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.9;
+  $('mute-btn').textContent = muted ? '🔇' : '🔊';
+});
 
 /* ---------------- one-euro filter (buttery + highly sensitive) -------- */
 class OneEuro {
@@ -229,34 +378,78 @@ class OneEuro {
   }
 }
 
+/* ---------------- levels ---------------- */
+const LEVELS = [
+  { name: 'ROOKIE', icon: '🍼', target: 300,  spawn: [1.5, 1.8],  bombP: 0.05, starP: 0.12, powerP: 0.05, speed: 0.85, bpm: 104, missCap: 5 },
+  { name: 'SLICER', icon: '🔪', target: 600,  spawn: [1.25, 1.5], bombP: 0.08, starP: 0.13, powerP: 0.06, speed: 0.95, bpm: 112, missCap: 4 },
+  { name: 'NINJA',  icon: '⚔️', target: 1000, spawn: [1.0, 1.3],  bombP: 0.11, starP: 0.13, powerP: 0.07, speed: 1.05, bpm: 122, missCap: 3 },
+  { name: 'BLAZE',  icon: '🔥', target: 1500, spawn: [0.8, 1.05], bombP: 0.14, starP: 0.14, powerP: 0.08, speed: 1.15, bpm: 132, missCap: 3 },
+  { name: 'INSANE', icon: '💀', target: 2500, spawn: [0.6, 0.85], bombP: 0.18, starP: 0.14, powerP: 0.08, speed: 1.3,  bpm: 144, missCap: 3 },
+];
+let level = 0, endless = false;
+let unlocked = clamp(+(localStorage.getItem('ff-unlocked') || 0), 0, LEVELS.length);
+// unlocked === LEVELS.length means all beaten → endless available
+
+function renderLevels() {
+  levelsEl.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button');
+    const locked = i > unlocked;
+    b.className = 'lvl' + (locked ? ' locked' : '') + (i < unlocked ? ' done' : '') +
+      (!endless && i === level ? ' sel' : '');
+    b.innerHTML = `${L.icon} ${L.name}<small>${locked ? '🔒 locked' : 'target ' + L.target}</small>`;
+    if (!locked) b.addEventListener('click', () => { audio(); sfx.click(); level = i; endless = false; renderLevels(); });
+    levelsEl.appendChild(b);
+  });
+  if (unlocked >= LEVELS.length) {
+    const b = document.createElement('button');
+    b.className = 'lvl' + (endless ? ' sel' : '');
+    b.innerHTML = `♾️ ENDLESS<small>no limits</small>`;
+    b.addEventListener('click', () => { audio(); sfx.click(); endless = true; renderLevels(); });
+    levelsEl.appendChild(b);
+  }
+}
+renderLevels();
+
 /* ---------------- game state ---------------- */
-const ST = { MENU: 0, PLAY: 1, OVER: 2 };
+const ST = { MENU: 0, PLAY: 1, OVER: 2, WIN: 3 };
 let state = ST.MENU;
 let score = 0, combo = 0, mult = 1, lives = 3, misses = 0, fever = false;
 let best = +(localStorage.getItem('ff-best') || 0);
 bestEl.textContent = 'BEST ' + best;
 let tPlay = 0, spawnTimer = 0, frenzyTimer = 14, shake = 0, flash = 0, flashHue = 0, hitStop = 0;
+let slowmo = 0;                                            // seconds of bullet-time left
 
-const orbs = [], parts = [], texts = [], rings = [];
+const orbs = [], parts = [], texts = [], rings = [], bolts = [];
 
+/* ---------------- fruits! ---------------- */
 const FRUITS = [
-  { hue: 330, emoji: '🍉', pts: 10 }, { hue: 180, emoji: '💎', pts: 15 },
-  { hue: 90,  emoji: '🍏', pts: 10 }, { hue: 270, emoji: '🔮', pts: 15 },
-  { hue: 25,  emoji: '🍊', pts: 10 }, { hue: 55,  emoji: '🍋', pts: 10 },
+  { e: '🍉', hue: 340, pts: 10, sz: 1.2  }, { e: '🍊', hue: 25,  pts: 10, sz: 1    },
+  { e: '🍓', hue: 350, pts: 15, sz: 0.85 }, { e: '🍇', hue: 275, pts: 15, sz: 0.95 },
+  { e: '🍍', hue: 50,  pts: 20, sz: 1.15 }, { e: '🥝', hue: 95,  pts: 15, sz: 0.8  },
+  { e: '🍒', hue: 0,   pts: 20, sz: 0.72 }, { e: '🍌', hue: 55,  pts: 10, sz: 1.05 },
+  { e: '🍎', hue: 5,   pts: 10, sz: 0.95 }, { e: '🍑', hue: 20,  pts: 15, sz: 0.9  },
+  { e: '🥭', hue: 35,  pts: 20, sz: 0.95 }, { e: '🍋', hue: 60,  pts: 10, sz: 0.85 },
 ];
 
+function L() { return LEVELS[endless ? LEVELS.length - 1 : level]; }
+
 function spawnOrb(kind, xFrac) {
-  const r = MIN * (kind === 'star' ? 0.045 : kind === 'bomb' ? 0.05 : rand(0.045, 0.062));
-  const x = W * (xFrac !== undefined ? xFrac : rand(0.12, 0.88));
-  const speedUp = 1 + Math.min(tPlay / 90, 0.8);           // ramps over 90 s
-  const vy = -H * rand(1.06, 1.3) * (kind === 'star' ? 0.92 : 1) * Math.sqrt(speedUp);
-  const vx = (W * 0.5 - x) * rand(0.25, 0.6) + rand(-W, W) * 0.04;
   const fruit = FRUITS[(Math.random() * FRUITS.length) | 0];
+  const base = kind === 'fruit' ? fruit.sz : 1;
+  const r = MIN * 0.052 * base * (kind === 'star' ? 0.9 : 1);
+  const x = W * (xFrac !== undefined ? xFrac : rand(0.12, 0.88));
+  const ramp = 1 + Math.min(tPlay / 90, 0.6);
+  const spd = L().speed * (endless ? 1 + Math.min(tPlay / 120, 0.5) : 1);
+  const vy = -H * rand(1.06, 1.3) * Math.sqrt(spd * ramp) * (kind === 'star' ? 0.92 : 1);
+  const vx = (W * 0.5 - x) * rand(0.25, 0.6) + rand(-W, W) * 0.04;
+  const EMO = { star: '⭐', bomb: '💣', slow: '⏳', zap: '⚡' };
+  const HUE = { star: 48, bomb: 0, slow: 200, zap: 55 };
   orbs.push({
     kind, x, y: H + r * 2, vx, vy, r,
-    hue: kind === 'star' ? 48 : kind === 'bomb' ? 0 : fruit.hue,
-    emoji: kind === 'star' ? '⭐' : kind === 'bomb' ? '💣' : fruit.emoji,
-    pts: kind === 'star' ? 25 : kind === 'bomb' ? 0 : fruit.pts,
+    hue: kind === 'fruit' ? fruit.hue : HUE[kind],
+    emoji: kind === 'fruit' ? fruit.e : EMO[kind],
+    pts: kind === 'fruit' ? fruit.pts : kind === 'star' ? 25 : 0,
     rot: rand(0, TAU), vr: rand(-3, 3), grabBy: null, wob: rand(0, TAU),
     fuse: kind === 'bomb' ? rand(0, TAU) : 0, dead: false,
   });
@@ -273,14 +466,23 @@ function ring(x, y, hue, maxR) { rings.push({ x, y, r: 8, maxR: maxR || MIN * 0.
 function popText(x, y, str, hue, big) {
   texts.push({ x, y, str, hue, life: 1, vy: -MIN * 0.14, size: (big ? 0.06 : 0.038) * MIN });
 }
+function lightning(x1, y1, x2, y2) {
+  const seg = [], n = 7;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    seg.push({ x: x1 + (x2 - x1) * t + (i && i < n ? rand(-30, 30) : 0),
+               y: y1 + (y2 - y1) * t + (i && i < n ? rand(-30, 30) : 0) });
+  }
+  bolts.push({ seg, life: 1 });
+}
 
-/* ---------------- blades (up to 2 hands + 3 touches) ---------------- */
+/* ---------------- blades (up to 2 hands + touches) ---------------- */
 function makeBlade(hue) {
   return { pts: [], x: 0, y: 0, vx: 0, vy: 0, active: false, pinch: false, wasPinch: false,
     grab: null, hue, fx: new OneEuro(), fy: new OneEuro(), lastT: 0, glow: 0 };
 }
 const handBlades = [makeBlade(185), makeBlade(320)];       // cyan + pink
-const touchBlades = new Map();                             // pointerId -> blade
+const touchBlades = new Map();
 
 function bladeMove(b, x, y, t, pinch) {
   const dt = clamp((t - (b.lastT || t - 16)) / 1000, 0.004, 0.05);
@@ -293,13 +495,11 @@ function bladeMove(b, x, y, t, pinch) {
   const speed = Math.hypot(b.vx, b.vy);
   b.glow = clamp(speed / (MIN * 2.2), 0, 1);
 
-  // ----- pinch transitions -----
   if (pinch && !b.wasPinch) tryGrab(b);
   if (!pinch && b.wasPinch) releaseGrab(b);
   b.wasPinch = b.pinch = pinch;
   if (b.grab) { b.grab.x = x; b.grab.y = y; b.grab.vx = b.vx; b.grab.vy = b.vy; }
 
-  // ----- slicing -----
   if (state !== ST.PLAY || b.pts.length < 2) return;
   if (speed < MIN * 0.55) return;                          // must swipe with intent
   const p0 = b.pts[b.pts.length - 2], p1 = b.pts[b.pts.length - 1];
@@ -323,7 +523,7 @@ function segCircle(x1, y1, x2, y2, cx, cy, r) {
 
 function tryGrab(b) {
   if (state !== ST.PLAY) return;
-  let bestO = null, bestD = MIN * 0.14;                    // generous pinch radius
+  let bestO = null, bestD = MIN * 0.14;
   for (const o of orbs) {
     if (o.dead || o.grabBy) continue;
     if (o.kind !== 'star' && o.kind !== 'bomb') continue;
@@ -331,14 +531,14 @@ function tryGrab(b) {
     if (d < bestD) { bestD = d; bestO = o; }
   }
   if (!bestO) return;
-  if (bestO.kind === 'star') {                             // instant catch!
+  if (bestO.kind === 'star') {
     bestO.dead = true;
     combo += 2; onCombo();
     const p = 25 * mult;
-    score += p; onScore();
+    addScore(p);
     sfx.star(); burst(bestO.x, bestO.y, 48, 34, 1.2); ring(bestO.x, bestO.y, 48);
     popText(bestO.x, bestO.y, '🤏 +' + p, 48, true);
-  } else {                                                 // grab the bomb
+  } else {
     bestO.grabBy = b; b.grab = bestO; sfx.grab();
     popText(bestO.x, bestO.y - bestO.r * 2, 'FLING IT!', 0, false);
   }
@@ -346,37 +546,70 @@ function tryGrab(b) {
 function releaseGrab(b) {
   const o = b.grab; if (!o) return;
   o.grabBy = null; b.grab = null;
-  o.vx = b.vx * 1.2; o.vy = b.vy * 1.2;                    // fling!
+  o.vx = b.vx * 1.2; o.vy = b.vy * 1.2;
 }
 
 function sliceOrb(o, b) {
   o.dead = true;
-  if (o.kind === 'bomb') {                                 // 💥 disaster
+  if (o.kind === 'bomb') {
     sfx.boom(); shake = 1; flash = 0.9; flashHue = 0; hitStop = 0.09;
     burst(o.x, o.y, 10, 60, 2); ring(o.x, o.y, 10, MIN * 0.5); ring(o.x, o.y, 40, MIN * 0.34);
     combo = 0; mult = 1; setFever(false); onCombo();
     loseLife();
     return;
   }
+  if (o.kind === 'slow') {                                 // ⏳ bullet time!
+    slowmo = 5; sfx.slow(); flash = 0.4; flashHue = 200;
+    banner('⏳ SLOW-MO!');
+    burst(o.x, o.y, 200, 30, 1.2); ring(o.x, o.y, 200, MIN * 0.4);
+    combo++; onCombo();
+    return;
+  }
+  if (o.kind === 'zap') {                                  // ⚡ chain lightning!
+    sfx.zap(); flash = 0.5; flashHue = 55; shake = 0.5; hitStop = 0.06;
+    banner('⚡ ZAPPED!');
+    ring(o.x, o.y, 55, MIN * 0.5);
+    const victims = orbs.filter(v => !v.dead && !v.grabBy && v.kind === 'fruit');
+    victims.forEach((v, i) => {
+      lightning(o.x, o.y, v.x, v.y);
+      v.dead = true;
+      combo++;
+      const p = v.pts * mult;
+      score += p;
+      burst(v.x, v.y, v.hue, 20, 1);
+      popText(v.x, v.y, '+' + p, v.hue, false);
+      sfx.slice(combo + i);
+    });
+    onCombo(); addScore(0);                                // refresh HUD / win check
+    return;
+  }
   combo++; onCombo();
   const p = o.pts * mult;
-  score += p; onScore();
+  addScore(p);
   sfx.slice(combo);
   burst(o.x, o.y, o.hue, 22 + Math.min(combo, 20), 1);
-  if (o.kind === 'star') { ring(o.x, o.y, 48); popText(o.x, o.y, '+' + p, 48, false); }
-  else popText(o.x, o.y, '+' + p, o.hue, false);
+  popText(o.x, o.y, '+' + p, o.hue, false);
   shake = Math.min(shake + 0.08, 0.35);
 }
 
-function onScore() { scoreEl.textContent = score; }
+function addScore(p) {
+  score += p;
+  scoreEl.textContent = score;
+  if (!endless) {
+    progFillEl.style.width = clamp(score / L().target * 100, 0, 100) + '%';
+    if (state === ST.PLAY && score >= L().target) levelComplete();
+  }
+}
 function onCombo() {
-  mult = 1 + (combo >> 2);                                 // ×2 at 8, ×3 at 12…
+  if (combo >= 8 && !fever) setFever(true);
+  mult = (1 + (combo >> 2)) * (fever ? 2 : 1);
   if (combo >= 2) {
     comboEl.textContent = 'COMBO ×' + mult + ' · ' + combo;
     comboEl.classList.add('on', 'pop');
     setTimeout(() => comboEl.classList.remove('pop'), 130);
   } else comboEl.classList.remove('on');
-  if (combo >= 8 && !fever) setFever(true);
+  if (combo === 15) banner('🌟 UNSTOPPABLE!');
+  if (combo === 25) banner('👑 LEGENDARY!');
 }
 function setFever(v) {
   if (fever === v) return;
@@ -401,15 +634,39 @@ function showHint(str, ms = 3200) {
 /* ---------------- game flow ---------------- */
 function startGame() {
   audio();
-  orbs.length = parts.length = texts.length = rings.length = 0;
-  score = 0; combo = 0; mult = 1; lives = 3; misses = 0; tPlay = 0;
-  spawnTimer = 0.5; frenzyTimer = 16; setFever(false);
-  onScore(); onCombo();
+  orbs.length = parts.length = texts.length = rings.length = bolts.length = 0;
+  score = 0; combo = 0; mult = 1; lives = 3; misses = 0; tPlay = 0; slowmo = 0;
+  spawnTimer = 0.7; frenzyTimer = 16; setFever(false);
+  addScore(0); onCombo();
   livesEl.textContent = '❤️❤️❤️';
-  menuEl.classList.add('hide'); overEl.classList.add('hide');
+  const Lv = L();
+  levelTagEl.textContent = endless ? '♾️ ENDLESS' : `${Lv.icon} LEVEL ${level + 1} · ${Lv.name}`;
+  progFillEl.style.width = '0%';
+  document.getElementById('prog').style.display = endless ? 'none' : 'block';
+  mus.bpm = endless ? 150 : Lv.bpm;
+  menuEl.classList.add('hide'); overEl.classList.add('hide'); winEl.classList.add('hide');
   state = ST.PLAY;
   chipEl.classList.toggle('show', camOn);
+  banner(endless ? '♾️ ENDLESS MODE' : `${Lv.icon} ${Lv.name}`);
   showHint(camOn ? '☝️ Swipe to slice · 🤏 pinch stars & bombs' : '👆 Swipe to slice · tap ⭐ · drag 💣 off screen');
+}
+function levelComplete() {
+  state = ST.WIN;
+  sfx.levelup();
+  flash = 0.6; flashHue = 130;
+  for (let i = 0; i < 5; i++)
+    setTimeout(() => burst(rand(W * 0.2, W * 0.8), rand(H * 0.2, H * 0.6), rand(0, 360), 40, 1.4), i * 130);
+  if (level >= unlocked) { unlocked = level + 1; localStorage.setItem('ff-unlocked', unlocked); }
+  if (score > best) { best = score; localStorage.setItem('ff-best', best); }
+  bestEl.textContent = 'BEST ' + best;
+  const stars = lives >= 3 ? '⭐⭐⭐' : lives === 2 ? '⭐⭐' : '⭐';
+  $('win-stars').textContent = stars;
+  $('win-score').textContent = score;
+  const last = level >= LEVELS.length - 1;
+  $('win-title').textContent = last ? '🏆 ALL LEVELS CRUSHED!' : `${L().icon} LEVEL ${level + 1} COMPLETE!`;
+  $('next-btn').style.display = last ? 'none' : '';
+  mus.bpm = 104;
+  setTimeout(() => { winEl.classList.remove('hide'); renderLevels(); }, 900);
 }
 function gameOver() {
   state = ST.OVER;
@@ -418,25 +675,30 @@ function gameOver() {
   bestEl.textContent = 'BEST ' + best;
   $('final-score').textContent = score;
   $('final-best').textContent = (score >= best && score > 0 ? '🏆 NEW BEST!' : 'BEST ' + best);
+  mus.bpm = 104;
   setTimeout(() => overEl.classList.remove('hide'), 650);
 }
 
 function update(dt) {
-  if (hitStop > 0) { hitStop -= dt; dt *= 0.12; }          // juicy slow-mo on bomb
+  const rdt = dt;                                          // real dt for timers
+  if (hitStop > 0) { hitStop -= rdt; dt *= 0.12; }
+  if (slowmo > 0) { slowmo -= rdt; dt *= 0.45; }           // ⏳ bullet time
   const g = H * 1.35;
 
   if (state === ST.PLAY) {
     tPlay += dt;
-    // spawn schedule ramps: interval 1.35 s → 0.5 s
+    const Lv = L();
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
-      const diff = Math.min(tPlay / 75, 1);
-      spawnTimer = rand(1.35, 1.6) - diff * 0.85;
-      const n = 1 + (Math.random() < 0.3 + diff * 0.35 ? 1 : 0) + (Math.random() < diff * 0.3 ? 1 : 0);
+      const ramp = Math.min(tPlay / 75, 1);
+      spawnTimer = rand(Lv.spawn[0], Lv.spawn[1]) * (1 - ramp * 0.3);
+      const n = 1 + (Math.random() < 0.3 + ramp * 0.35 ? 1 : 0) + (Math.random() < ramp * 0.3 ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const roll = Math.random();
-        const bombP = 0.09 + diff * 0.1;
-        spawnOrb(roll < bombP ? 'bomb' : roll < bombP + 0.14 ? 'star' : 'fruit');
+        spawnOrb(roll < Lv.bombP ? 'bomb'
+          : roll < Lv.bombP + Lv.starP ? 'star'
+          : roll < Lv.bombP + Lv.starP + Lv.powerP ? (Math.random() < 0.5 ? 'slow' : 'zap')
+          : 'fruit');
       }
     }
     frenzyTimer -= dt;
@@ -460,38 +722,42 @@ function update(dt) {
     orbs.splice(i, 1);
     if (state !== ST.PLAY) continue;
     if (o.kind === 'bomb') {
-      if (o.vx * o.vx + o.vy * o.vy > (MIN * 0.5) ** 2 && o.y < H + o.r * 3) {  // flung out = defused
-        const p = 50 * mult; score += p; onScore();
+      if (o.vx * o.vx + o.vy * o.vy > (MIN * 0.5) ** 2 && o.y < H + o.r * 3) {
+        const p = 50 * mult;
         combo++; onCombo(); sfx.defuse();
         popText(clamp(o.x, 60, W - 60), clamp(o.y, 80, H - 80), 'DEFUSED +' + p, 130, true);
+        addScore(p);
       }
     } else if (o.kind === 'fruit') {
       misses++; combo = 0; mult = 1; setFever(false); onCombo(); sfx.miss();
       flash = 0.25; flashHue = 0;
-      if (misses % 3 === 0) { loseLife(); popText(W / 2, H * 0.4, '💔 TOO MANY MISSES', 0, true); }
+      if (misses % L().missCap === 0) { loseLife(); popText(W / 2, H * 0.4, '💔 TOO MANY MISSES', 0, true); }
     }
   }
 
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
     p.vy += g * 0.55 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    p.life -= p.decay * dt;
+    p.life -= p.decay * rdt;
     if (p.life <= 0) parts.splice(i, 1);
   }
   for (let i = rings.length - 1; i >= 0; i--) {
     const r = rings[i];
-    r.r += (r.maxR - r.r) * 9 * dt; r.life -= 2.4 * dt;
+    r.r += (r.maxR - r.r) * 9 * rdt; r.life -= 2.4 * rdt;
     if (r.life <= 0) rings.splice(i, 1);
   }
   for (let i = texts.length - 1; i >= 0; i--) {
     const t = texts[i];
-    t.y += t.vy * dt; t.vy *= 0.92; t.life -= 1.15 * dt;
+    t.y += t.vy * rdt; t.vy *= 0.92; t.life -= 1.15 * rdt;
     if (t.life <= 0) texts.splice(i, 1);
   }
-  shake = Math.max(0, shake - dt * 2.4);
-  flash = Math.max(0, flash - dt * 1.8);
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    bolts[i].life -= 4 * rdt;
+    if (bolts[i].life <= 0) bolts.splice(i, 1);
+  }
+  shake = Math.max(0, shake - rdt * 2.4);
+  flash = Math.max(0, flash - rdt * 1.8);
 
-  // prune stale blade trail points
   const now = performance.now();
   for (const b of [...handBlades, ...touchBlades.values()])
     while (b.pts.length && now - b.pts[0].t > 140) b.pts.shift();
@@ -504,43 +770,49 @@ function render(dt) {
   ctx.save();
   if (shake > 0) ctx.translate(rand(-1, 1) * shake * MIN * 0.02, rand(-1, 1) * shake * MIN * 0.02);
 
-  // background: deep space gradient + fever pulse
   const gr = ctx.createLinearGradient(0, 0, 0, H);
   if (fever) {
     const p = 0.5 + 0.5 * Math.sin(bgT * 6);
     gr.addColorStop(0, `hsl(${290 + p * 40}, 70%, ${10 + p * 5}%)`);
     gr.addColorStop(1, `hsl(${210 - p * 30}, 80%, ${7 + p * 4}%)`);
+  } else if (slowmo > 0) {
+    gr.addColorStop(0, '#02203a'); gr.addColorStop(1, '#001428');
   } else {
     gr.addColorStop(0, '#16003a'); gr.addColorStop(0.6, '#0a0018'); gr.addColorStop(1, '#001428');
   }
   ctx.fillStyle = gr; ctx.fillRect(-40, -40, W + 80, H + 80);
 
-  // starfield
   ctx.fillStyle = 'rgba(255,255,255,.5)';
   for (let i = 0; i < 40; i++) {
     const sx = (i * 137.5) % W, sy = (i * 89.7 + bgT * (8 + (i % 5) * 6)) % H;
-    const tw = 0.3 + 0.7 * Math.abs(Math.sin(bgT * 2 + i));
-    ctx.globalAlpha = tw * 0.6;
+    ctx.globalAlpha = (0.3 + 0.7 * Math.abs(Math.sin(bgT * 2 + i))) * 0.6;
     ctx.fillRect(sx, sy, 2, 2);
   }
   ctx.globalAlpha = 1;
 
   ctx.globalCompositeOperation = 'lighter';
-
-  // rings
   for (const r of rings) {
     ctx.strokeStyle = `hsla(${r.hue}, 100%, 65%, ${r.life * 0.9})`;
     ctx.lineWidth = 3 + r.life * 5;
     ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke();
   }
-  // particles
   for (const p of parts) {
     ctx.fillStyle = `hsla(${p.hue}, 100%, ${55 + p.life * 25}%, ${p.life})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + p.life), 0, TAU); ctx.fill();
   }
+  // lightning bolts
+  for (const bl of bolts) {
+    ctx.strokeStyle = `hsla(55, 100%, 75%, ${bl.life})`;
+    ctx.lineWidth = 3.5; ctx.lineJoin = 'round';
+    ctx.shadowColor = '#ffee55'; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(bl.seg[0].x, bl.seg[0].y);
+    for (let i = 1; i < bl.seg.length; i++) ctx.lineTo(bl.seg[i].x, bl.seg[i].y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   ctx.globalCompositeOperation = 'source-over';
 
-  // orbs
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const o of orbs) {
     ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot * 0.4);
@@ -562,7 +834,6 @@ function render(dt) {
     ctx.restore();
   }
 
-  // blade trails
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = ctx.lineJoin = 'round';
   const now = performance.now();
@@ -579,7 +850,6 @@ function render(dt) {
       ctx.lineWidth = (pass === 0 ? 16 : 5) * (0.6 + b.glow) * (MIN / 500);
       ctx.stroke();
     }
-    // cursor dot + pinch indicator
     ctx.beginPath(); ctx.arc(b.x, b.y, (b.pinch ? 14 : 9) * (MIN / 500), 0, TAU);
     ctx.fillStyle = `hsla(${hue}, 100%, ${b.pinch ? 80 : 65}%, .95)`; ctx.fill();
     if (b.pinch) {
@@ -589,7 +859,6 @@ function render(dt) {
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  // floating texts
   for (const t of texts) {
     ctx.font = `900 ${t.size}px -apple-system, sans-serif`;
     ctx.fillStyle = `hsla(${t.hue}, 100%, 70%, ${t.life})`;
@@ -598,7 +867,14 @@ function render(dt) {
     ctx.shadowBlur = 0;
   }
 
-  // full-screen flash
+  // slow-mo vignette
+  if (slowmo > 0) {
+    const a = Math.min(slowmo, 1) * 0.35;
+    const vg = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.3, W / 2, H / 2, MIN * 0.9);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, `rgba(20,120,255,${a})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
   if (flash > 0) {
     ctx.fillStyle = flashHue ? `hsla(${flashHue},100%,60%,${flash * 0.28})` : `rgba(255,60,40,${flash * 0.3})`;
     ctx.fillRect(-40, -40, W + 80, H + 80);
@@ -625,12 +901,11 @@ canvas.addEventListener('pointerdown', e => {
   const b = makeBlade(rand(0, 360) | 0);
   touchBlades.set(e.pointerId, b);
   bladeMove(b, e.clientX, e.clientY, performance.now(), false);
-  // a touch *press* acts like a pinch: catch stars / grab bombs under finger
   b.wasPinch = false; bladeMove(b, e.clientX, e.clientY, performance.now() + 1, true);
 });
 window.addEventListener('pointermove', e => {
   const b = touchBlades.get(e.pointerId);
-  if (b) bladeMove(b, e.clientX, e.clientY, performance.now(), b.pinch && !!b.grab || b.pinch);
+  if (b) bladeMove(b, e.clientX, e.clientY, performance.now(), b.pinch);
 });
 const endTouch = e => {
   const b = touchBlades.get(e.pointerId);
@@ -650,6 +925,7 @@ async function toggleCam() {
     video.srcObject?.getTracks().forEach(t => t.stop());
     video.srcObject = null; camOn = false;
     camWrap.classList.remove('on'); chipEl.classList.remove('show', 'live');
+    cursorEl.style.display = 'none';
     handBlades.forEach(bladeEnd);
     btns.forEach(b => { b.textContent = '📷 Enable Hand Control'; b.classList.remove('live'); });
     return;
@@ -678,7 +954,7 @@ async function toggleCam() {
     camOn = true;
     camWrap.classList.add('on'); chipEl.classList.add('show');
     btns.forEach(b => { b.textContent = '⏹ Hands ON'; b.classList.add('live'); });
-    showHint('🖐 Show your hand to the camera!');
+    showHint('🖐 Show your hand — 🤏 pinch a button to press it!');
   } catch (err) {
     console.error('Camera/model error:', err);
     showHint(location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname)
@@ -690,6 +966,36 @@ async function toggleCam() {
 $('cam-btn').addEventListener('click', toggleCam);
 $('cam-btn2').addEventListener('click', toggleCam);
 
+/* ----- pinch-to-click: drive the menu UI with your hand ----- */
+let hoverEl = null, lastUiClick = 0;
+function updateUiCursor(b) {
+  if (state === ST.PLAY || !b) {
+    cursorEl.style.display = 'none';
+    if (hoverEl) { hoverEl.classList.remove('pinch-hover'); hoverEl = null; }
+    return;
+  }
+  cursorEl.style.display = 'block';
+  cursorEl.style.transform = `translate(${b.x}px, ${b.y}px)`;
+  cursorEl.classList.toggle('pinching', b.pinch);
+  cursorEl.style.visibility = 'hidden';                    // so elementFromPoint sees through
+  const el = document.elementFromPoint(b.x, b.y);
+  cursorEl.style.visibility = '';
+  const target = el && el.closest ? el.closest('button, .lvl') : null;
+  if (target !== hoverEl) {
+    if (hoverEl) hoverEl.classList.remove('pinch-hover');
+    hoverEl = target && !target.classList.contains('locked') ? target : null;
+    if (hoverEl) hoverEl.classList.add('pinch-hover');
+  }
+  if (b.pinch && !b.uiPinched && hoverEl && performance.now() - lastUiClick > 600) {
+    lastUiClick = performance.now();
+    sfx.click();
+    const t = hoverEl;
+    t.classList.remove('pinch-hover'); hoverEl = null;
+    t.click();
+  }
+  b.uiPinched = b.pinch;
+}
+
 function processHands(now) {
   if (!camOn || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
@@ -700,7 +1006,6 @@ function processHands(now) {
   chipEl.textContent = '✋ ' + hands.length + (hands.length === 1 ? ' hand' : ' hands');
   chipEl.classList.toggle('live', hands.length > 0);
 
-  // skeleton preview
   octx.clearRect(0, 0, overlay.width, overlay.height);
   octx.strokeStyle = 'rgba(25,240,255,.9)'; octx.lineWidth = 3; octx.lineCap = 'round';
   octx.fillStyle = '#ff2d95';
@@ -714,7 +1019,6 @@ function processHands(now) {
     for (const p of lm) { octx.beginPath(); octx.arc(p.x * overlay.width, p.y * overlay.height, 3.5, 0, TAU); octx.fill(); }
   }
 
-  // stable hand→blade slots via handedness
   const hd = res.handednesses || res.handedness || [];
   const used = [false, false];
   const assigned = [null, null];
@@ -727,30 +1031,41 @@ function processHands(now) {
   });
 
   const nowMs = performance.now();
+  let uiBlade = null;
   for (let s = 0; s < 2; s++) {
     const b = handBlades[s], lm = assigned[s];
     if (!lm) { if (b.active) bladeEnd(b); continue; }
     const palm = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y) || 1e-4;
     const pinchRatio = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palm;
-    // hysteresis: engage < 0.40, release > 0.55 — zero flicker
-    const pinch = pinchRatio < (b.wasPinch ? 0.55 : 0.40);
+    const pinch = pinchRatio < (b.wasPinch ? 0.55 : 0.40);  // hysteresis, zero flicker
     const tip = pinch ? { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 } : lm[8];
-    // mirror + overscan so screen edges are easy to reach
     const nx = clamp(((1 - tip.x) - 0.5) * 1.3 + 0.5, 0, 1);
     const ny = clamp((tip.y - 0.5) * 1.3 + 0.5, 0, 1);
     const dt = clamp((nowMs - (b.lastT || nowMs - 16)) / 1000, 0.004, 0.05);
     const x = b.fx.filter(nx * W, dt), y = b.fy.filter(ny * H, dt);
     bladeMove(b, x, y, nowMs, pinch);
+    if (!uiBlade) uiBlade = b;
   }
+  updateUiCursor(uiBlade);
 }
 
 /* ---------------- buttons & lifecycle ---------------- */
 $('play-btn').addEventListener('click', startGame);
 $('again-btn').addEventListener('click', startGame);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state === ST.PLAY) { /* soft pause: freeze clock */ lastT = performance.now(); }
-});
+$('replay-btn').addEventListener('click', startGame);
+$('next-btn').addEventListener('click', () => { level = Math.min(level + 1, LEVELS.length - 1); startGame(); });
+const toMenu = () => {
+  state = ST.MENU;
+  overEl.classList.add('hide'); winEl.classList.add('hide');
+  menuEl.classList.remove('hide');
+  renderLevels();
+};
+$('menu-btn1').addEventListener('click', toMenu);
+$('menu-btn2').addEventListener('click', toMenu);
 window.addEventListener('contextmenu', e => e.preventDefault());
+// debug/testing peek (read-only)
+window.__ff = () => ({ state, score, combo, mult, lives, misses, level, endless, slowmo,
+  orbs: orbs.filter(o => !o.dead).map(o => ({ x: o.x, y: o.y, r: o.r, kind: o.kind })) });
 </script>
 </body>
 </html>
